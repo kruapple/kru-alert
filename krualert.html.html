@@ -1,0 +1,1441 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>KruAlert - แอปแจ้งเตือนเข้าสอนอัจฉริยะ</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Google Fonts: Prompt -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Prompt', 'sans-serif'],
+                    },
+                    colors: {
+                        primary: {
+                            50: '#eef2ff',
+                            100: '#e0e7ff',
+                            500: '#6366f1',
+                            600: '#4f46e5',
+                            700: '#4338ca',
+                        },
+                        emerald: {
+                            500: '#10b981',
+                            600: '#059669',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            font-family: 'Prompt', sans-serif;
+            background-color: #f1f5f9;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* Hide scrollbar for horizontal tabs */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        /* Visual Shake Animation for Alarm */
+        @keyframes alarm-shake {
+            0%, 100% { transform: translate(0, 0) rotate(0deg); }
+            15% { transform: translate(-6px, -2px) rotate(-1.5deg); }
+            30% { transform: translate(6px, 2px) rotate(1.5deg); }
+            45% { transform: translate(-5px, 2px) rotate(-1deg); }
+            60% { transform: translate(5px, -2px) rotate(1deg); }
+            75% { transform: translate(-3px, 1px) rotate(-0.5deg); }
+        }
+        .animate-alarm-shake {
+            animation: alarm-shake 0.55s cubic-bezier(.36,.07,.19,.97) infinite;
+        }
+
+        /* Pulse Ring for Alarm Bell */
+        @keyframes pulse-ring {
+            0% { transform: scale(0.85); opacity: 0.8; }
+            100% { transform: scale(1.6); opacity: 0; }
+        }
+        .animate-pulse-ring {
+            animation: pulse-ring 1.5s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+        }
+
+        /* Custom Toggle Switch */
+        .toggle-checkbox:checked {
+            right: 0;
+            border-color: #10b981;
+        }
+        .toggle-checkbox:checked + .toggle-label {
+            background-color: #10b981;
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased selection:bg-indigo-100 selection:text-indigo-700">
+
+    <!-- Main Mobile-First App Container -->
+    <div class="max-w-md mx-auto min-h-screen bg-slate-50 shadow-2xl relative flex flex-col overflow-x-hidden pb-24">
+        
+        <!-- Top Header -->
+        <header class="bg-gradient-to-r from-indigo-600 via-indigo-700 to-blue-700 text-white px-5 pt-6 pb-5 rounded-b-3xl shadow-lg sticky top-0 z-20">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <div class="bg-white/20 backdrop-blur-md p-2 rounded-2xl border border-white/20">
+                        <i data-lucide="bell-ring" class="w-6 h-6 text-emerald-300"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-lg font-bold tracking-tight leading-tight">KruAlert</h1>
+                        <p class="text-[11px] text-indigo-100 font-light">แจ้งเตือนเข้าสอนอัจฉริยะ</p>
+                    </div>
+                </div>
+                <div class="text-right">
+                    <div id="header-clock" class="text-xl font-bold tracking-wider tabular-nums">00:00:00</div>
+                    <div id="header-date" class="text-[11px] text-indigo-100">กำลังโหลด...</div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Sound Unlock Notice (Hidden once interacted) -->
+        <div id="audio-unlock-banner" class="mx-4 mt-3 bg-amber-50 border border-amber-200 rounded-2xl p-3 flex items-center justify-between gap-2 shadow-sm">
+            <div class="flex items-center gap-2 text-amber-800 text-xs">
+                <i data-lucide="volume-2" class="w-4 h-4 shrink-0 text-amber-600"></i>
+                <span>แตะเพื่อเปิดใช้งานระบบเสียงและสั่นอัตโนมัติ</span>
+            </div>
+            <button onclick="unlockAudioSystem()" class="bg-amber-500 hover:bg-amber-600 text-white text-xs font-medium px-3 py-1.5 rounded-xl shrink-0 transition active:scale-95">
+                เปิดระบบ
+            </button>
+        </div>
+
+        <!-- ==================== VIEW 1: HOME DASHBOARD ==================== -->
+        <main id="view-home" class="flex-1 px-4 pt-4 space-y-5">
+            
+            <!-- Next Class Hero Card -->
+            <section id="next-class-card" class="bg-white rounded-3xl p-5 shadow-md border border-slate-100 relative overflow-hidden">
+                <div class="absolute top-0 right-0 w-32 h-32 bg-indigo-50 rounded-full -mr-10 -mt-10 opacity-70 pointer-events-none"></div>
+                
+                <div class="flex items-center justify-between mb-3 relative z-10">
+                    <span class="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-600 bg-indigo-50 px-3 py-1 rounded-full">
+                        <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                        คาบสอนถัดไป
+                    </span>
+                    <span id="next-lead-badge" class="text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full flex items-center gap-1">
+                        <i data-lucide="clock" class="w-3.5 h-3.5"></i>
+                        เตือนก่อน 5 นาที
+                    </span>
+                </div>
+
+                <div id="next-class-content" class="relative z-10">
+                    <!-- Populated by JS -->
+                </div>
+            </section>
+
+            <!-- Primary Quick Actions -->
+            <section class="grid grid-cols-2 gap-3">
+                <button onclick="switchTab('scan')" class="bg-gradient-to-br from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 text-white p-4 rounded-3xl shadow-md shadow-indigo-200 flex flex-col items-start gap-2.5 transition active:scale-95 text-left">
+                    <div class="bg-white/20 p-2.5 rounded-2xl">
+                        <i data-lucide="scan-line" class="w-6 h-6 text-white"></i>
+                    </div>
+                    <div>
+                        <div class="font-semibold text-sm leading-snug">สแกนตารางสอน</div>
+                        <div class="text-[11px] text-indigo-100 font-light">ถ่ายภาพให้ AI อ่าน</div>
+                    </div>
+                </button>
+
+                <button onclick="triggerTestAlarm()" class="bg-gradient-to-br from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white p-4 rounded-3xl shadow-md shadow-emerald-200 flex flex-col items-start gap-2.5 transition active:scale-95 text-left">
+                    <div class="bg-white/20 p-2.5 rounded-2xl">
+                        <i data-lucide="vibrate" class="w-6 h-6 text-white"></i>
+                    </div>
+                    <div>
+                        <div class="font-semibold text-sm leading-snug">ทดสอบเสียงและสั่น</div>
+                        <div class="text-[11px] text-emerald-50 font-light">ลองฟังเสียงภาษาไทย</div>
+                    </div>
+                </button>
+            </section>
+
+            <!-- Today's Summary List -->
+            <section>
+                <div class="flex items-center justify-between mb-3 px-1">
+                    <h2 class="font-bold text-slate-800 text-base flex items-center gap-2">
+                        <i data-lucide="calendar-days" class="w-4 h-4 text-indigo-600"></i>
+                        ตารางสอนวันนี้ (<span id="home-today-name">...</span>)
+                    </h2>
+                    <button onclick="switchTab('schedule')" class="text-xs font-medium text-indigo-600 hover:underline">
+                        ดูทั้งหมด
+                    </button>
+                </div>
+                <div id="home-today-list" class="space-y-2.5">
+                    <!-- Populated by JS -->
+                </div>
+            </section>
+        </main>
+
+        <!-- ==================== VIEW 2: AI SCANNER ==================== -->
+        <main id="view-scan" class="hidden flex-1 px-4 pt-4 space-y-4">
+            <div class="bg-white rounded-3xl p-5 shadow-sm border border-slate-100">
+                <div class="flex items-center gap-3 mb-2">
+                    <div class="bg-indigo-100 text-indigo-600 p-2.5 rounded-2xl">
+                        <i data-lucide="sparkles" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h2 class="font-bold text-slate-800 text-base">สแกนตารางสอนด้วย AI</h2>
+                        <p class="text-xs text-slate-500">ถ่ายภาพหรืออัปโหลดรูปตารางสอน ระบบจะดึงข้อมูลให้อัตโนมัติ</p>
+                    </div>
+                </div>
+
+                <!-- Upload Dropzone -->
+                <label for="timetable-upload" class="mt-4 block border-2 border-dashed border-indigo-200 hover:border-indigo-400 bg-indigo-50/50 rounded-3xl p-7 text-center cursor-pointer transition active:scale-[0.99]">
+                    <input type="file" id="timetable-upload" accept="image/*" class="hidden" onchange="handleImageUpload(event)">
+                    <div class="w-14 h-14 bg-white rounded-2xl shadow-sm flex items-center justify-center mx-auto mb-3 text-indigo-600">
+                        <i data-lucide="camera" class="w-7 h-7"></i>
+                    </div>
+                    <div class="font-semibold text-sm text-indigo-900">แตะเพื่อถ่ายภาพ / เลือกรูปตารางสอน</div>
+                    <div class="text-xs text-slate-500 mt-1">รองรับไฟล์ JPG, PNG (ควรถ่ายให้เห็นข้อความชัดเจน)</div>
+                </label>
+
+                <!-- Preview Image Container (Hidden by default) -->
+                <div id="scan-preview-container" class="hidden mt-4">
+                    <img id="scan-preview-img" src="" alt="ตัวอย่างตารางสอน" class="w-full max-h-56 object-contain rounded-2xl border border-slate-200 bg-slate-100">
+                </div>
+
+                <!-- AI Loading State -->
+                <div id="scan-loading" class="hidden mt-4 bg-indigo-50 border border-indigo-100 rounded-2xl p-5 text-center space-y-3">
+                    <div class="w-10 h-10 border-4 border-indigo-200 border-t-indigo-600 rounded-full animate-spin mx-auto"></div>
+                    <div>
+                        <div class="font-semibold text-sm text-indigo-900">AI กำลังอ่านตารางสอนของคุณ...</div>
+                        <div class="text-xs text-indigo-600 mt-0.5">กำลังแยกวัน คาบ เวลา วิชา และห้องเรียน</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Alternative Quick Options -->
+            <div class="bg-white rounded-3xl p-4 shadow-sm border border-slate-100 space-y-2.5">
+                <h3 class="text-xs font-semibold text-slate-500 uppercase tracking-wider px-1">ทางเลือกเพิ่มเติม</h3>
+                
+                <button onclick="openEditModal()" class="w-full flex items-center justify-between p-3.5 rounded-2xl bg-slate-50 hover:bg-slate-100 transition active:scale-[0.99]">
+                    <div class="flex items-center gap-3">
+                        <div class="bg-emerald-100 text-emerald-600 p-2 rounded-xl">
+                            <i data-lucide="plus" class="w-5 h-5"></i>
+                        </div>
+                        <div class="text-left">
+                            <div class="font-semibold text-sm text-slate-800">เพิ่มคาบสอนเอง</div>
+                            <div class="text-xs text-slate-500">กรอกข้อมูลวิชา เวลา และห้องเรียน</div>
+                        </div>
+                    </div>
+                    <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400"></i>
+                </button>
+
+                <button onclick="loadSampleSchedule()" class="w-full flex items-center justify-between p-3.5 rounded-2xl bg-slate-50 hover:bg-slate-100 transition active:scale-[0.99]">
+                    <div class="flex items-center gap-3">
+                        <div class="bg-blue-100 text-blue-600 p-2 rounded-xl">
+                            <i data-lucide="database" class="w-5 h-5"></i>
+                        </div>
+                        <div class="text-left">
+                            <div class="font-semibold text-sm text-slate-800">โหลดตารางสอนตัวอย่าง</div>
+                            <div class="text-xs text-slate-500">ทดลองใช้งานได้ทันทีโดยไม่ต้องถ่ายภาพ</div>
+                        </div>
+                    </div>
+                    <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400"></i>
+                </button>
+            </div>
+        </main>
+
+        <!-- ==================== VIEW 3: DAILY SCHEDULE ==================== -->
+        <main id="view-schedule" class="hidden flex-1 px-4 pt-4 space-y-4">
+            <div class="flex items-center justify-between">
+                <h2 class="font-bold text-slate-800 text-lg">ตารางสอนรายวัน</h2>
+                <button onclick="openEditModal()" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium px-3.5 py-2 rounded-xl shadow-sm flex items-center gap-1.5 transition active:scale-95">
+                    <i data-lucide="plus" class="w-4 h-4"></i>
+                    เพิ่มคาบสอน
+                </button>
+            </div>
+
+            <!-- Day Selector Tabs -->
+            <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1" id="day-tabs">
+                <!-- Populated by JS -->
+            </div>
+
+            <!-- Class Cards List -->
+            <div id="schedule-list" class="space-y-3 pb-4">
+                <!-- Populated by JS -->
+            </div>
+        </main>
+
+        <!-- ==================== VIEW 4: SETTINGS ==================== -->
+        <main id="view-settings" class="hidden flex-1 px-4 pt-4 space-y-4">
+            <h2 class="font-bold text-slate-800 text-lg px-1">ตั้งค่าการแจ้งเตือน</h2>
+
+            <!-- Lead Time Setting -->
+            <div class="bg-white rounded-3xl p-5 shadow-sm border border-slate-100 space-y-3">
+                <div class="flex items-center gap-2 font-semibold text-sm text-slate-800">
+                    <i data-lucide="timer" class="w-4 h-4 text-indigo-600"></i>
+                    แจ้งเตือนล่วงหน้าก่อนเข้าสอน
+                </div>
+                <div class="grid grid-cols-4 gap-2" id="lead-time-options">
+                    <!-- 3, 5, 10, 15 mins -->
+                </div>
+            </div>
+
+            <!-- Sound & Vibration Toggles -->
+            <div class="bg-white rounded-3xl p-5 shadow-sm border border-slate-100 space-y-4">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <div class="bg-indigo-50 text-indigo-600 p-2 rounded-xl">
+                            <i data-lucide="bell" class="w-4 h-4"></i>
+                        </div>
+                        <div>
+                            <div class="font-semibold text-sm text-slate-800">เสียงกระดิ่งนำก่อนพูด</div>
+                            <div class="text-xs text-slate-500">ดังชัดเจนก่อนเริ่มเสียงพูดภาษาไทย</div>
+                        </div>
+                    </div>
+                    <label class="relative inline-flex items-center cursor-pointer">
+                        <input type="checkbox" id="setting-chime" class="sr-only peer" onchange="saveSettingsFromUI()">
+                        <div class="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-500"></div>
+                    </label>
+                </div>
+
+                <hr class="border-slate-100">
+
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <div class="bg-emerald-50 text-emerald-600 p-2 rounded-xl">
+                            <i data-lucide="vibrate" class="w-4 h-4"></i>
+                        </div>
+                        <div>
+                            <div class="font-semibold text-sm text-slate-800">สั่นพร้อมเสียงเตือน</div>
+                            <div class="text-xs text-slate-500">สั่นเป็นจังหวะเมื่อถึงเวลาแจ้งเตือน</div>
+                        </div>
+                    </div>
+                    <label class="relative inline-flex items-center cursor-pointer">
+                        <input type="checkbox" id="setting-vibrate" class="sr-only peer" onchange="saveSettingsFromUI()">
+                        <div class="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-500"></div>
+                    </label>
+                </div>
+
+                <hr class="border-slate-100">
+
+                <!-- Speech Rate -->
+                <div class="space-y-2">
+                    <div class="flex items-center justify-between text-sm">
+                        <span class="font-semibold text-slate-800 flex items-center gap-2">
+                            <i data-lucide="gauge" class="w-4 h-4 text-indigo-600"></i>
+                            ความเร็วเสียงพูดภาษาไทย
+                        </span>
+                        <span id="speech-rate-val" class="text-xs font-bold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-lg">1.0x</span>
+                    </div>
+                    <input type="range" id="setting-rate" min="0.7" max="1.4" step="0.1" value="1.0" oninput="updateRateLabel()" onchange="saveSettingsFromUI()" class="w-full accent-indigo-600 cursor-pointer">
+                </div>
+            </div>
+
+            <!-- Voice Template Editor -->
+            <div class="bg-white rounded-3xl p-5 shadow-sm border border-slate-100 space-y-3">
+                <div class="flex items-center justify-between">
+                    <div class="font-semibold text-sm text-slate-800 flex items-center gap-2">
+                        <i data-lucide="message-square-quote" class="w-4 h-4 text-indigo-600"></i>
+                        ข้อความเสียงพูดภาษาไทย
+                    </div>
+                </div>
+                
+                <!-- Quick Presets -->
+                <div class="flex gap-2">
+                    <button onclick="applyTemplatePreset('teach')" class="text-[11px] bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-medium px-2.5 py-1 rounded-lg transition">
+                        โหมดเข้าสอน
+                    </button>
+                    <button onclick="applyTemplatePreset('exam')" class="text-[11px] bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-medium px-2.5 py-1 rounded-lg transition">
+                        โหมดคุมสอบ (เข้าสอบ)
+                    </button>
+                </div>
+
+                <textarea id="setting-template" rows="3" onchange="saveSettingsFromUI()" class="w-full text-sm bg-slate-50 border border-slate-200 rounded-2xl p-3 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-700"></textarea>
+                <div class="text-[11px] text-slate-500 leading-relaxed">
+                    ตัวแปรที่ใช้ได้: <code class="bg-slate-100 px-1.5 py-0.5 rounded text-indigo-600">{period}</code> (คาบ), <code class="bg-slate-100 px-1.5 py-0.5 rounded text-indigo-600">{room}</code> (ห้อง), <code class="bg-slate-100 px-1.5 py-0.5 rounded text-indigo-600">{subject}</code> (วิชา), <code class="bg-slate-100 px-1.5 py-0.5 rounded text-indigo-600">{leadTime}</code> (นาที)
+                </div>
+            </div>
+
+            <!-- Calendar Export (.ics) -->
+            <div class="bg-gradient-to-br from-slate-800 to-slate-900 text-white rounded-3xl p-5 shadow-md space-y-3">
+                <div class="flex items-start gap-3">
+                    <div class="bg-white/10 p-2.5 rounded-2xl shrink-0">
+                        <i data-lucide="calendar-plus" class="w-5 h-5 text-emerald-400"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-semibold text-sm">แจ้งเตือนแม้ปิดหน้าจอมือถือ</h3>
+                        <p class="text-xs text-slate-300 mt-0.5 leading-relaxed">
+                            ส่งออกตารางสอนเป็นไฟล์ปฏิทิน (.ics) เพื่อนำเข้า Google Calendar หรือ Apple Calendar
+                        </p>
+                    </div>
+                </div>
+                <button onclick="exportToICS()" class="w-full bg-emerald-500 hover:bg-emerald-600 text-white font-semibold text-sm py-3 rounded-2xl shadow-sm flex items-center justify-center gap-2 transition active:scale-95">
+                    <i data-lucide="download" class="w-4 h-4"></i>
+                    ส่งออกปฏิทิน (.ics)
+                </button>
+            </div>
+        </main>
+
+        <!-- ==================== BOTTOM NAVIGATION BAR ==================== -->
+        <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-white/95 backdrop-blur-md border-t border-slate-200 px-3 py-2 flex justify-around items-center z-30 shadow-[0_-4px_20px_rgba(0,0,0,0.05)]">
+            <button onclick="switchTab('home')" id="nav-home" class="nav-btn flex flex-col items-center gap-1 py-1 px-3 rounded-2xl text-indigo-600 transition">
+                <i data-lucide="home" class="w-5 h-5"></i>
+                <span class="text-[11px] font-medium">หน้าหลัก</span>
+            </button>
+            <button onclick="switchTab('scan')" id="nav-scan" class="nav-btn flex flex-col items-center gap-1 py-1 px-3 rounded-2xl text-slate-400 hover:text-slate-600 transition">
+                <i data-lucide="scan-line" class="w-5 h-5"></i>
+                <span class="text-[11px] font-medium">สแกน AI</span>
+            </button>
+            <button onclick="switchTab('schedule')" id="nav-schedule" class="nav-btn flex flex-col items-center gap-1 py-1 px-3 rounded-2xl text-slate-400 hover:text-slate-600 transition">
+                <i data-lucide="calendar-days" class="w-5 h-5"></i>
+                <span class="text-[11px] font-medium">ตารางสอน</span>
+            </button>
+            <button onclick="switchTab('settings')" id="nav-settings" class="nav-btn flex flex-col items-center gap-1 py-1 px-3 rounded-2xl text-slate-400 hover:text-slate-600 transition">
+                <i data-lucide="settings" class="w-5 h-5"></i>
+                <span class="text-[11px] font-medium">ตั้งค่า</span>
+            </button>
+        </nav>
+    </div>
+
+    <!-- ==================== FULL-SCREEN ALARM OVERLAY ==================== -->
+    <div id="alarm-overlay" class="hidden fixed inset-0 z-50 bg-gradient-to-br from-indigo-900 via-indigo-800 to-blue-900 text-white flex flex-col items-center justify-center p-6 text-center">
+        <div id="alarm-card" class="w-full max-w-sm bg-white/10 backdrop-blur-xl border border-white/20 rounded-3xl p-7 shadow-2xl space-y-6 animate-alarm-shake">
+            
+            <!-- Pulsing Bell Icon -->
+            <div class="relative w-24 h-24 mx-auto flex items-center justify-center">
+                <div class="absolute inset-0 bg-emerald-400/40 rounded-full animate-pulse-ring"></div>
+                <div class="w-20 h-20 bg-emerald-500 rounded-full flex items-center justify-center shadow-lg shadow-emerald-500/40 relative z-10">
+                    <i data-lucide="bell-ring" class="w-10 h-10 text-white"></i>
+                </div>
+            </div>
+
+            <div class="space-y-1.5">
+                <div class="inline-block bg-amber-400/20 text-amber-300 border border-amber-400/30 text-xs font-semibold px-3 py-1 rounded-full">
+                    แจ้งเตือนเข้าสอนล่วงหน้า
+                </div>
+                <h2 id="alarm-subject" class="text-2xl font-bold leading-tight pt-1">คณิตศาสตร์พื้นฐาน</h2>
+                <p id="alarm-meta" class="text-indigo-100 text-base font-medium">คาบที่ 1 • ห้อง 204</p>
+                <p id="alarm-time" class="text-emerald-300 text-sm font-semibold">เวลา 08:30 - 09:20 น.</p>
+            </div>
+
+            <div class="bg-black/20 rounded-2xl p-3 text-xs text-indigo-100 italic" id="alarm-spoken-text">
+                "ได้เวลาเข้าสอน คาบที่ 1 ห้อง 204..."
+            </div>
+
+            <div class="space-y-3 pt-2">
+                <button onclick="dismissAlarm()" class="w-full bg-emerald-500 hover:bg-emerald-600 text-white font-bold py-4 rounded-2xl shadow-lg shadow-emerald-900/30 text-base flex items-center justify-center gap-2 transition active:scale-95">
+                    <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+                    รับทราบ / ปิดเสียง
+                </button>
+                <button onclick="snoozeAlarm()" class="w-full bg-white/15 hover:bg-white/25 text-white font-medium py-3.5 rounded-2xl text-sm flex items-center justify-center gap-2 transition active:scale-95">
+                    <i data-lucide="alarm-clock-plus" class="w-4 h-4"></i>
+                    เลื่อนอีก 2 นาที
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== AI REVIEW MODAL ==================== -->
+    <div id="review-modal" class="hidden fixed inset-0 z-40 bg-slate-900/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl max-h-[88vh] flex flex-col shadow-2xl overflow-hidden">
+            <div class="p-5 border-b border-slate-100 flex items-center justify-between bg-indigo-50/50">
+                <div>
+                    <h3 class="font-bold text-slate-800 text-base">ตรวจสอบข้อมูลที่ AI อ่านได้</h3>
+                    <p class="text-xs text-slate-500">แก้ไขให้ถูกต้องก่อนกดบันทึกเข้าตาราง</p>
+                </div>
+                <button onclick="closeReviewModal()" class="p-2 text-slate-400 hover:text-slate-600 rounded-xl bg-white">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            
+            <div id="review-list" class="p-4 overflow-y-auto space-y-3 flex-1 bg-slate-50">
+                <!-- Populated by JS -->
+            </div>
+
+            <div class="p-4 border-t border-slate-100 bg-white flex gap-2.5">
+                <button onclick="closeReviewModal()" class="flex-1 py-3 rounded-2xl border border-slate-200 text-slate-600 font-semibold text-sm hover:bg-slate-50">
+                    ยกเลิก
+                </button>
+                <button onclick="saveReviewedSchedule()" class="flex-[2] py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm shadow-md shadow-indigo-200 flex items-center justify-center gap-1.5">
+                    <i data-lucide="save" class="w-4 h-4"></i>
+                    บันทึกเข้าตารางสอน
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== ADD / EDIT CLASS MODAL ==================== -->
+    <div id="edit-modal" class="hidden fixed inset-0 z-40 bg-slate-900/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden">
+            <div class="p-5 border-b border-slate-100 flex items-center justify-between">
+                <h3 id="edit-modal-title" class="font-bold text-slate-800 text-base">เพิ่มคาบสอน</h3>
+                <button onclick="closeEditModal()" class="p-2 text-slate-400 hover:text-slate-600 rounded-xl bg-slate-50">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            
+            <form id="edit-class-form" onsubmit="handleSaveClass(event)" class="p-5 space-y-3.5">
+                <input type="hidden" id="edit-id">
+                
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">วัน</label>
+                        <select id="edit-day" required class="w-full text-sm bg-slate-50 border border-slate-200 rounded-xl p-2.5 focus:ring-2 focus:ring-indigo-500 outline-none">
+                            <option value="จันทร์">จันทร์</option>
+                            <option value="อังคาร">อังคาร</option>
+                            <option value="พุธ">พุธ</option>
+                            <option value="พฤหัสบดี">พฤหัสบดี</option>
+                            <option value="ศุกร์">ศุกร์</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">คาบที่</label>
+                        <input type="text" id="edit-period" required placeholder="เช่น 1" class="w-full text-sm bg-slate-50 border border-slate-200 rounded-xl p-2.5 focus:ring-2 focus:ring-indigo-500 outline-none">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">เวลาเริ่ม</label>
+                        <input type="time" id="edit-start" required class="w-full text-sm bg-slate-50 border border-slate-200 rounded-xl p-2.5 focus:ring-2 focus:ring-indigo-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">เวลาสิ้นสุด</label>
+                        <input type="time" id="edit-end" required class="w-full text-sm bg-slate-50 border border-slate-200 rounded-xl p-2.5 focus:ring-2 focus:ring-indigo-500 outline-none">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">ชื่อวิชา</label>
+                    <input type="text" id="edit-subject" required placeholder="เช่น คณิตศาสตร์พื้นฐาน" class="w-full text-sm bg-slate-50 border border-slate-200 rounded-xl p-2.5 focus:ring-2 focus:ring-indigo-500 outline-none">
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">ห้องเรียน</label>
+                        <input type="text" id="edit-room" required placeholder="เช่น 204" class="w-full text-sm bg-slate-50 border border-slate-200 rounded-xl p-2.5 focus:ring-2 focus:ring-indigo-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">ระดับชั้น</label>
+                        <input type="text" id="edit-grade" placeholder="เช่น ม.2/1" class="w-full text-sm bg-slate-50 border border-slate-200 rounded-xl p-2.5 focus:ring-2 focus:ring-indigo-500 outline-none">
+                    </div>
+                </div>
+
+                <div class="pt-2 flex gap-2.5">
+                    <button type="button" onclick="closeEditModal()" class="flex-1 py-3 rounded-2xl border border-slate-200 text-slate-600 font-semibold text-sm">
+                        ยกเลิก
+                    </button>
+                    <button type="submit" class="flex-[2] py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm shadow-md">
+                        บันทึกข้อมูล
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== TOAST NOTIFICATION ==================== -->
+    <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[90%] max-w-sm pointer-events-none space-y-2"></div>
+
+    <!-- ==================== APPLICATION LOGIC ==================== -->
+    <script>
+        // ==========================================
+        // 1. STATE & CONSTANTS
+        // ==========================================
+        const DAYS_TH = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
+        const SCHOOL_DAYS = ['จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์'];
+        const SUBJECT_COLORS = [
+            'bg-indigo-500', 'bg-emerald-500', 'bg-blue-500', 
+            'bg-amber-500', 'bg-rose-500', 'bg-violet-500', 'bg-teal-500'
+        ];
+
+        const DEFAULT_SETTINGS = {
+            leadTime: 5,
+            vibrate: true,
+            chime: true,
+            speechRate: 1.0,
+            template: 'ได้เวลาเข้าสอน คาบที่ {period} ห้อง {room} วิชา {subject} อีก {leadTime} นาทีค่ะ'
+        };
+
+        let schedule = [];
+        let settings = { ...DEFAULT_SETTINGS };
+        let selectedScheduleDay = 'จันทร์';
+        let scannedItemsBuffer = [];
+        
+        // Alarm Runtime State
+        let audioCtx = null;
+        let activeAlarmClass = null;
+        let alarmRepeatInterval = null;
+        let triggeredToday = new Set(); // format: "YYYY-MM-DD_classId"
+        let snoozedAlarms = []; // { classItem, triggerTimestamp }
+
+        // ==========================================
+        // 2. INITIALIZATION
+        // ==========================================
+        window.onload = () => {
+            loadFromStorage();
+            
+            // Auto-select today's tab (default to Monday on weekends)
+            const todayName = DAYS_TH[new Date().getDay()];
+            selectedScheduleDay = SCHOOL_DAYS.includes(todayName) ? todayName : 'จันทร์';
+
+            renderSettingsUI();
+            renderDayTabs();
+            renderScheduleList();
+            updateClockAndDashboard();
+
+            // Start 1-second tick loop
+            setInterval(tick, 1000);
+            lucide.createIcons();
+        };
+
+        function loadFromStorage() {
+            try {
+                const savedSchedule = localStorage.getItem('krualert_schedule');
+                const savedSettings = localStorage.getItem('krualert_settings');
+                if (savedSchedule) schedule = JSON.parse(savedSchedule);
+                if (savedSettings) settings = { ...DEFAULT_SETTINGS, ...JSON.parse(savedSettings) };
+            } catch (e) {
+                console.error('Storage load error:', e);
+            }
+        }
+
+        function saveToStorage() {
+            localStorage.setItem('krualert_schedule', JSON.stringify(schedule));
+            localStorage.setItem('krualert_settings', JSON.stringify(settings));
+        }
+
+        // ==========================================
+        // 3. NAVIGATION & UI HELPERS
+        // ==========================================
+        function switchTab(tabName) {
+            const views = ['home', 'scan', 'schedule', 'settings'];
+            views.forEach(v => {
+                document.getElementById(`view-${v}`).classList.toggle('hidden', v !== tabName);
+                const navBtn = document.getElementById(`nav-${v}`);
+                if (v === tabName) {
+                    navBtn.classList.remove('text-slate-400');
+                    navBtn.classList.add('text-indigo-600', 'bg-indigo-50/70');
+                } else {
+                    navBtn.classList.add('text-slate-400');
+                    navBtn.classList.remove('text-indigo-600', 'bg-indigo-50/70');
+                }
+            });
+            if (tabName === 'schedule') renderScheduleList();
+            if (tabName === 'home') updateClockAndDashboard();
+            lucide.createIcons();
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const colors = {
+                success: 'bg-emerald-600 text-white',
+                error: 'bg-rose-600 text-white',
+                info: 'bg-slate-800 text-white'
+            };
+            const toast = document.createElement('div');
+            toast.className = `${colors[type] || colors.info} px-4 py-3 rounded-2xl shadow-lg text-xs font-medium flex items-center justify-center text-center transition-all duration-300 transform translate-y-[-10px] opacity-0`;
+            toast.textContent = message;
+            container.appendChild(toast);
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-[-10px]', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-[-10px]');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        function getSubjectColor(subject) {
+            let hash = 0;
+            for (let i = 0; i < subject.length; i++) {
+                hash = subject.charCodeAt(i) + ((hash << 5) - hash);
+            }
+            return SUBJECT_COLORS[Math.abs(hash) % SUBJECT_COLORS.length];
+        }
+
+        // ==========================================
+        // 4. REAL-TIME CLOCK & ALARM CHECKER LOOP
+        // ==========================================
+        function tick() {
+            updateClockAndDashboard();
+            checkAlarms();
+        }
+
+        function updateClockAndDashboard() {
+            const now = new Date();
+            const hours = String(now.getHours()).padStart(2, '0');
+            const minutes = String(now.getMinutes()).padStart(2, '0');
+            const seconds = String(now.getSeconds()).padStart(2, '0');
+            
+            document.getElementById('header-clock').textContent = `${hours}:${minutes}:${seconds}`;
+            
+            const thaiMonths = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+            const dayName = DAYS_TH[now.getDay()];
+            const thaiYear = now.getFullYear() + 543;
+            document.getElementById('header-date').textContent = `วัน${dayName}ที่ ${now.getDate()} ${thaiMonths[now.getMonth()]} ${thaiYear}`;
+            document.getElementById('home-today-name').textContent = `วัน${dayName}`;
+            document.getElementById('next-lead-badge').innerHTML = `<i data-lucide="clock" class="w-3.5 h-3.5"></i> เตือนก่อน ${settings.leadTime} นาที`;
+
+            renderNextClassCard(now, dayName);
+            renderHomeTodayList(now, dayName);
+        }
+
+        function timeToMinutes(timeStr) {
+            const [h, m] = timeStr.split(':').map(Number);
+            return h * 60 + m;
+        }
+
+        function renderNextClassCard(now, todayName) {
+            const container = document.getElementById('next-class-content');
+            const currentMins = now.getHours() * 60 + now.getMinutes();
+            const currentSecs = now.getSeconds();
+
+            const todayClasses = schedule
+                .filter(c => c.day === todayName)
+                .sort((a, b) => timeToMinutes(a.startTime) - timeToMinutes(b.startTime));
+
+            // Find next upcoming class
+            const nextClass = todayClasses.find(c => timeToMinutes(c.startTime) > currentMins);
+
+            if (!nextClass) {
+                container.innerHTML = `
+                    <div class="py-4 text-center space-y-2">
+                        <div class="w-12 h-12 bg-slate-100 text-slate-400 rounded-2xl flex items-center justify-center mx-auto">
+                            <i data-lucide="coffee" class="w-6 h-6"></i>
+                        </div>
+                        <div class="font-semibold text-slate-700 text-base">ไม่มีคาบสอนถัดไปสำหรับวันนี้</div>
+                        <p class="text-xs text-slate-400">พักผ่อนให้เต็มที่ หรือกดสแกนตารางสอนเพื่อเพิ่มข้อมูล</p>
+                    </div>
+                `;
+                lucide.createIcons();
+                return;
+            }
+
+            const startTotalSecs = timeToMinutes(nextClass.startTime) * 60;
+            const nowTotalSecs = currentMins * 60 + currentSecs;
+            const diffSecs = Math.max(0, startTotalSecs - nowTotalSecs);
+            
+            const diffH = Math.floor(diffSecs / 3600);
+            const diffM = Math.floor((diffSecs % 3600) / 60);
+            const diffS = diffSecs % 60;
+            const countdownStr = diffH > 0 
+                ? `${diffH} ชม. ${diffM} นาที ${String(diffS).padStart(2, '0')} วิ`
+                : `${diffM} นาที ${String(diffS).padStart(2, '0')} วินาที`;
+
+            container.innerHTML = `
+                <div class="space-y-3">
+                    <div>
+                        <h3 class="text-xl font-bold text-slate-800 leading-snug">${nextClass.subject}</h3>
+                        <div class="flex flex-wrap items-center gap-2 mt-1.5 text-xs text-slate-600">
+                            <span class="bg-slate-100 px-2.5 py-1 rounded-lg font-medium">คาบที่ ${nextClass.period}</span>
+                            <span class="bg-indigo-50 text-indigo-700 px-2.5 py-1 rounded-lg font-medium">ห้อง ${nextClass.room}</span>
+                            ${nextClass.grade ? `<span class="bg-slate-100 px-2.5 py-1 rounded-lg">${nextClass.grade}</span>` : ''}
+                        </div>
+                    </div>
+                    <div class="bg-gradient-to-r from-indigo-50 to-blue-50 rounded-2xl p-3.5 flex items-center justify-between border border-indigo-100/80">
+                        <div>
+                            <div class="text-[11px] text-indigo-600 font-medium">เริ่มสอนในอีก</div>
+                            <div class="text-lg font-bold text-indigo-900 tabular-nums">${countdownStr}</div>
+                        </div>
+                        <div class="text-right">
+                            <div class="text-[11px] text-slate-500">เวลาสอน</div>
+                            <div class="text-sm font-semibold text-slate-700">${nextClass.startTime} - ${nextClass.endTime}</div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderHomeTodayList(now, todayName) {
+            const listEl = document.getElementById('home-today-list');
+            const todayClasses = schedule
+                .filter(c => c.day === todayName)
+                .sort((a, b) => timeToMinutes(a.startTime) - timeToMinutes(b.startTime));
+
+            if (todayClasses.length === 0) {
+                listEl.innerHTML = `
+                    <div class="bg-white rounded-2xl p-5 text-center border border-slate-100 text-xs text-slate-400">
+                        ยังไม่มีตารางสอนในวัน${todayName}
+                    </div>
+                `;
+                return;
+            }
+
+            const currentMins = now.getHours() * 60 + now.getMinutes();
+            listEl.innerHTML = todayClasses.map(c => {
+                const isPast = timeToMinutes(c.endTime) < currentMins;
+                const colorBar = getSubjectColor(c.subject);
+                return `
+                    <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-100 flex items-center gap-3 ${isPast ? 'opacity-50' : ''}">
+                        <div class="w-1.5 h-11 rounded-full ${colorBar} shrink-0"></div>
+                        <div class="flex-1 min-w-0">
+                            <div class="font-semibold text-sm text-slate-800 truncate">${c.subject}</div>
+                            <div class="text-xs text-slate-500 flex items-center gap-2 mt-0.5">
+                                <span>คาบ ${c.period}</span> • <span>ห้อง ${c.room}</span> • <span>${c.startTime} น.</span>
+                            </div>
+                        </div>
+                        <button onclick="triggerAlarmForClass('${c.id}', true)" title="ทดสอบเสียงคาบนี้" class="p-2 text-indigo-600 bg-indigo-50 hover:bg-indigo-100 rounded-xl transition active:scale-90">
+                            <i data-lucide="volume-2" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                `;
+            }).join('');
+            lucide.createIcons();
+        }
+
+        function checkAlarms() {
+            const now = new Date();
+            const todayName = DAYS_TH[now.getDay()];
+            const dateKey = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
+            const currentMins = now.getHours() * 60 + now.getMinutes();
+
+            // 1. Check Snoozed Alarms
+            for (let i = snoozedAlarms.length - 1; i >= 0; i--) {
+                if (Date.now() >= snoozedAlarms[i].triggerTimestamp) {
+                    const item = snoozedAlarms.splice(i, 1)[0].classItem;
+                    startAlarm(item);
+                    return;
+                }
+            }
+
+            // 2. Check Scheduled Classes
+            schedule.forEach(c => {
+                if (!c.enabled || c.day !== todayName) return;
+                const triggerKey = `${dateKey}_${c.id}`;
+                if (triggeredToday.has(triggerKey)) return;
+
+                const alertTimeMins = timeToMinutes(c.startTime) - settings.leadTime;
+                if (currentMins === alertTimeMins) {
+                    triggeredToday.add(triggerKey);
+                    startAlarm(c);
+                }
+            });
+        }
+
+        // ==========================================
+        // 5. AUDIO (WEB AUDIO API) + SPEECH (THAI) + VIBRATION
+        // ==========================================
+        function unlockAudioSystem() {
+            try {
+                if (!audioCtx) {
+                    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+                if (audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
+                // Play silent short beep to unlock
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                gain.gain.value = 0.001;
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.05);
+
+                document.getElementById('audio-unlock-banner').classList.add('hidden');
+                showToast('เปิดใช้งานระบบเสียงและสั่นเรียบร้อยแล้ว', 'success');
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        function playChimeSound() {
+            if (!settings.chime) return;
+            try {
+                if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+
+                const now = audioCtx.currentTime;
+                // Pleasant loud school chime (C5 -> E5 -> G5 -> C6)
+                const notes = [523.25, 659.25, 783.99, 1046.50];
+                notes.forEach((freq, idx) => {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(freq, now + idx * 0.22);
+
+                    gain.gain.setValueAtTime(0.001, now + idx * 0.22);
+                    gain.gain.exponentialRampToValueAtTime(0.5, now + idx * 0.22 + 0.04);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.22 + 0.7);
+
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(now + idx * 0.22);
+                    osc.stop(now + idx * 0.22 + 0.75);
+                });
+            } catch (e) {
+                console.error('Chime error:', e);
+            }
+        }
+
+        function formatSpeechText(classItem) {
+            return settings.template
+                .replace(/{period}/g, classItem.period || '-')
+                .replace(/{room}/g, classItem.room || '-')
+                .replace(/{subject}/g, classItem.subject || '-')
+                .replace(/{leadTime}/g, settings.leadTime);
+        }
+
+        function speakThai(text) {
+            if (!('speechSynthesis' in window)) return;
+            window.speechSynthesis.cancel();
+            
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.lang = 'th-TH';
+            utterance.rate = parseFloat(settings.speechRate) || 1.0;
+            utterance.volume = 1.0;
+
+            // Try to pick a Thai voice explicitly
+            const voices = window.speechSynthesis.getVoices();
+            const thaiVoice = voices.find(v => v.lang.includes('th'));
+            if (thaiVoice) utterance.voice = thaiVoice;
+
+            window.speechSynthesis.speak(utterance);
+        }
+
+        function triggerVibration() {
+            if (settings.vibrate && 'vibrate' in navigator) {
+                navigator.vibrate([500, 200, 500, 200, 800]);
+            }
+        }
+
+        function startAlarm(classItem) {
+            activeAlarmClass = classItem;
+            const spokenText = formatSpeechText(classItem);
+
+            document.getElementById('alarm-subject').textContent = classItem.subject;
+            document.getElementById('alarm-meta').textContent = `คาบที่ ${classItem.period} • ห้อง ${classItem.room}`;
+            document.getElementById('alarm-time').textContent = `เวลา ${classItem.startTime} - ${classItem.endTime} น.`;
+            document.getElementById('alarm-spoken-text').textContent = `"${spokenText}"`;
+
+            document.getElementById('alarm-overlay').classList.remove('hidden');
+            document.getElementById('audio-unlock-banner').classList.add('hidden');
+            lucide.createIcons();
+
+            const executeAlertCycle = () => {
+                triggerVibration();
+                playChimeSound();
+                setTimeout(() => {
+                    if (activeAlarmClass) speakThai(spokenText);
+                }, settings.chime ? 950 : 100);
+            };
+
+            executeAlertCycle();
+            clearInterval(alarmRepeatInterval);
+            alarmRepeatInterval = setInterval(executeAlertCycle, 8500);
+        }
+
+        function dismissAlarm() {
+            activeAlarmClass = null;
+            clearInterval(alarmRepeatInterval);
+            if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+            if ('vibrate' in navigator) navigator.vibrate(0);
+            document.getElementById('alarm-overlay').classList.add('hidden');
+        }
+
+        function snoozeAlarm() {
+            if (!activeAlarmClass) return;
+            const item = { ...activeAlarmClass };
+            snoozedAlarms.push({
+                classItem: item,
+                triggerTimestamp: Date.now() + 2 * 60 * 1000 // 2 minutes
+            });
+            dismissAlarm();
+            showToast('เลื่อนการแจ้งเตือนออกไปอีก 2 นาที', 'info');
+        }
+
+        function triggerTestAlarm() {
+            unlockAudioSystem();
+            const sample = schedule[0] || {
+                id: 'test',
+                day: 'จันทร์',
+                period: '1',
+                startTime: '08:30',
+                endTime: '09:20',
+                subject: 'คณิตศาสตร์พื้นฐาน',
+                room: '204',
+                grade: 'ม.2/1'
+            };
+            startAlarm(sample);
+        }
+
+        function triggerAlarmForClass(id) {
+            unlockAudioSystem();
+            const item = schedule.find(c => c.id === id);
+            if (item) startAlarm(item);
+        }
+
+        // ==========================================
+        // 6. GEMINI AI TIMETABLE SCANNER
+        // ==========================================
+        async function handleImageUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            // Show Preview
+            const reader = new FileReader();
+            reader.onload = async (e) => {
+                const dataUrl = e.target.result;
+                document.getElementById('scan-preview-img').src = dataUrl;
+                document.getElementById('scan-preview-container').classList.remove('hidden');
+                document.getElementById('scan-loading').classList.remove('hidden');
+
+                const base64Data = dataUrl.split(',')[1];
+                const mimeType = file.type || 'image/jpeg';
+
+                try {
+                    const extracted = await callGeminiScanAPI(base64Data, mimeType);
+                    document.getElementById('scan-loading').classList.add('hidden');
+                    if (extracted && extracted.length > 0) {
+                        openReviewModal(extracted);
+                    } else {
+                        showToast('ไม่พบข้อมูลตารางสอนในภาพ กรุณาลองถ่ายใหม่ให้ชัดเจน', 'error');
+                    }
+                } catch (err) {
+                    console.error(err);
+                    document.getElementById('scan-loading').classList.add('hidden');
+                    showToast('เกิดข้อผิดพลาดในการเชื่อมต่อ AI กรุณาลองใหม่อีกครั้ง', 'error');
+                }
+            };
+            reader.readAsDataURL(file);
+            event.target.value = ''; // reset input
+        }
+
+        async function callGeminiScanAPI(base64ImageData, mimeType) {
+            const apiKey = ""; // Canvas provides key automatically at runtime
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+            const prompt = `วิเคราะห์ภาพตารางสอนนี้และสกัดข้อมูลทุกคาบที่มีการสอนออกมาเป็น JSON Array
+กฎสำคัญ:
+1. day ต้องเป็นภาษาไทยหนึ่งใน 5 ค่านี้เท่านั้น: "จันทร์", "อังคาร", "พุธ", "พฤหัสบดี", "ศุกร์"
+2. startTime และ endTime ต้องเป็นรูปแบบ 24 ชั่วโมง "HH:mm" เช่น "08:30", "13:00"
+3. period เป็นเลขคาบ เช่น "1", "2"
+4. subject เป็นชื่อวิชา, room เป็นเลขห้องเรียน (ถ้าไม่มีให้ใส่ "-"), grade เป็นระดับชั้น (ถ้าไม่มีให้ใส่ "-")
+5. ข้ามช่องว่าง พักเที่ยง หรือคาบว่างที่ไม่มีการสอน`;
+
+            const payload = {
+                contents: [{
+                    role: "user",
+                    parts: [
+                        { text: prompt },
+                        { inlineData: { mimeType: mimeType, data: base64ImageData } }
+                    ]
+                }],
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    responseSchema: {
+                        type: "ARRAY",
+                        items: {
+                            type: "OBJECT",
+                            properties: {
+                                day: { type: "STRING" },
+                                period: { type: "STRING" },
+                                startTime: { type: "STRING" },
+                                endTime: { type: "STRING" },
+                                subject: { type: "STRING" },
+                                room: { type: "STRING" },
+                                grade: { type: "STRING" }
+                            },
+                            required: ["day", "period", "startTime", "endTime", "subject", "room"]
+                        }
+                    }
+                }
+            };
+
+            // Exponential Backoff Retry
+            const delays = [1000, 2000, 4000, 8000];
+            for (let attempt = 0; attempt <= delays.length; attempt++) {
+                try {
+                    const response = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                    const result = await response.json();
+                    const text = result.candidates?.[0]?.content?.parts?.[0]?.text;
+                    if (!text) throw new Error('Empty AI response');
+                    return JSON.parse(text);
+                } catch (err) {
+                    if (attempt === delays.length) throw err;
+                    await new Promise(res => setTimeout(res, delays[attempt]));
+                }
+            }
+        }
+
+        function openReviewModal(items) {
+            scannedItemsBuffer = items.map((item, idx) => ({
+                ...item,
+                tempId: idx,
+                enabled: true
+            }));
+            renderReviewList();
+            document.getElementById('review-modal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeReviewModal() {
+            document.getElementById('review-modal').classList.add('hidden');
+        }
+
+        function renderReviewList() {
+            const container = document.getElementById('review-list');
+            container.innerHTML = scannedItemsBuffer.map((item, idx) => `
+                <div class="bg-white p-3.5 rounded-2xl border border-slate-200 space-y-2 relative">
+                    <button onclick="removeReviewedItem(${idx})" class="absolute top-2.5 right-2.5 text-slate-400 hover:text-rose-500 p-1">
+                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    </button>
+                    <div class="grid grid-cols-3 gap-2 pr-6">
+                        <select onchange="updateReviewField(${idx}, 'day', this.value)" class="text-xs bg-slate-50 border border-slate-200 rounded-lg p-1.5">
+                            ${SCHOOL_DAYS.map(d => `<option value="${d}" ${item.day === d ? 'selected' : ''}>${d}</option>`).join('')}
+                        </select>
+                        <input type="text" value="${item.period}" onchange="updateReviewField(${idx}, 'period', this.value)" placeholder="คาบ" class="text-xs bg-slate-50 border border-slate-200 rounded-lg p-1.5">
+                        <input type="text" value="${item.room}" onchange="updateReviewField(${idx}, 'room', this.value)" placeholder="ห้อง" class="text-xs bg-slate-50 border border-slate-200 rounded-lg p-1.5">
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <input type="time" value="${item.startTime}" onchange="updateReviewField(${idx}, 'startTime', this.value)" class="text-xs bg-slate-50 border border-slate-200 rounded-lg p-1.5">
+                        <input type="time" value="${item.endTime}" onchange="updateReviewField(${idx}, 'endTime', this.value)" class="text-xs bg-slate-50 border border-slate-200 rounded-lg p-1.5">
+                    </div>
+                    <div class="grid grid-cols-3 gap-2">
+                        <input type="text" value="${item.subject}" onchange="updateReviewField(${idx}, 'subject', this.value)" placeholder="ชื่อวิชา" class="col-span-2 text-xs font-medium bg-slate-50 border border-slate-200 rounded-lg p-1.5">
+                        <input type="text" value="${item.grade || ''}" onchange="updateReviewField(${idx}, 'grade', this.value)" placeholder="ชั้น" class="text-xs bg-slate-50 border border-slate-200 rounded-lg p-1.5">
+                    </div>
+                </div>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        function updateReviewField(idx, field, value) {
+            scannedItemsBuffer[idx][field] = value;
+        }
+
+        function removeReviewedItem(idx) {
+            scannedItemsBuffer.splice(idx, 1);
+            renderReviewList();
+        }
+
+        function saveReviewedSchedule() {
+            const newItems = scannedItemsBuffer.map(item => ({
+                id: 'cls_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5),
+                day: item.day,
+                period: item.period,
+                startTime: item.startTime,
+                endTime: item.endTime,
+                subject: item.subject,
+                room: item.room,
+                grade: item.grade || '',
+                enabled: true
+            }));
+            schedule = [...schedule, ...newItems];
+            saveToStorage();
+            closeReviewModal();
+            showToast(`บันทึกตารางสอนเพิ่ม ${newItems.length} คาบเรียบร้อยแล้ว`, 'success');
+            switchTab('schedule');
+        }
+
+        function loadSampleSchedule() {
+            const samples = [
+                { id: 's1', day: 'จันทร์', period: '1', startTime: '08:30', endTime: '09:20', subject: 'คณิตศาสตร์พื้นฐาน', room: '204', grade: 'ม.2/1', enabled: true },
+                { id: 's2', day: 'จันทร์', period: '3', startTime: '10:20', endTime: '11:10', subject: 'คณิตศาสตร์เพิ่มเติม', room: '206', grade: 'ม.2/3', enabled: true },
+                { id: 's3', day: 'อังคาร', period: '2', startTime: '09:20', endTime: '10:10', subject: 'วิทยาการคำนวณ', room: 'Lab คอม 1', grade: 'ม.3/2', enabled: true },
+                { id: 's4', day: 'อังคาร', period: '5', startTime: '13:00', endTime: '13:50', subject: 'คณิตศาสตร์พื้นฐาน', room: '204', grade: 'ม.2/2', enabled: true },
+                { id: 's5', day: 'พุธ', period: '1', startTime: '08:30', endTime: '09:20', subject: 'แนะแนว', room: '105', grade: 'ม.2/1', enabled: true },
+                { id: 's6', day: 'พฤหัสบดี', period: '2', startTime: '09:20', endTime: '10:10', subject: 'คณิตศาสตร์เพิ่มเติม', room: '206', grade: 'ม.2/3', enabled: true },
+                { id: 's7', day: 'ศุกร์', period: '4', startTime: '11:10', endTime: '12:00', subject: 'โครงงานคณิตศาสตร์', room: '302', grade: 'ม.3/1', enabled: true }
+            ];
+            schedule = samples;
+            saveToStorage();
+            showToast('โหลดตารางสอนตัวอย่างเรียบร้อยแล้ว', 'success');
+            switchTab('schedule');
+        }
+
+        // ==========================================
+        // 7. DAILY SCHEDULE CRUD
+        // ==========================================
+        function renderDayTabs() {
+            const container = document.getElementById('day-tabs');
+            container.innerHTML = SCHOOL_DAYS.map(day => {
+                const isActive = day === selectedScheduleDay;
+                return `
+                    <button onclick="selectScheduleDay('${day}')" class="px-4 py-2 rounded-2xl text-xs font-semibold whitespace-nowrap transition ${isActive ? 'bg-indigo-600 text-white shadow-md shadow-indigo-200' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'}">
+                        วัน${day}
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function selectScheduleDay(day) {
+            selectedScheduleDay = day;
+            renderDayTabs();
+            renderScheduleList();
+        }
+
+        function renderScheduleList() {
+            const container = document.getElementById('schedule-list');
+            const items = schedule
+                .filter(c => c.day === selectedScheduleDay)
+                .sort((a, b) => timeToMinutes(a.startTime) - timeToMinutes(b.startTime));
+
+            if (items.length === 0) {
+                container.innerHTML = `
+                    <div class="bg-white rounded-3xl p-8 text-center border border-slate-100 space-y-2">
+                        <div class="w-12 h-12 bg-slate-100 text-slate-400 rounded-2xl flex items-center justify-center mx-auto">
+                            <i data-lucide="calendar-x" class="w-6 h-6"></i>
+                        </div>
+                        <div class="font-semibold text-sm text-slate-700">ไม่มีคาบสอนในวัน${selectedScheduleDay}</div>
+                        <p class="text-xs text-slate-400">กดปุ่ม "+ เพิ่มคาบสอน" หรือสแกนด้วย AI</p>
+                    </div>
+                `;
+                lucide.createIcons();
+                return;
+            }
+
+            container.innerHTML = items.map(c => {
+                const colorBar = getSubjectColor(c.subject);
+                return `
+                    <div class="bg-white rounded-3xl p-4 shadow-sm border border-slate-100 flex gap-3.5 items-stretch transition ${c.enabled ? '' : 'opacity-60'}">
+                        <div class="w-1.5 rounded-full ${colorBar} shrink-0"></div>
+                        <div class="flex-1 min-w-0 space-y-2">
+                            <div class="flex items-start justify-between gap-2">
+                                <div>
+                                    <div class="text-[11px] font-semibold text-indigo-600">คาบที่ ${c.period} • ${c.startTime} - ${c.endTime} น.</div>
+                                    <h3 class="font-bold text-slate-800 text-base leading-snug">${c.subject}</h3>
+                                </div>
+                                <!-- Toggle Alert Switch -->
+                                <label class="relative inline-flex items-center cursor-pointer shrink-0 mt-1">
+                                    <input type="checkbox" ${c.enabled ? 'checked' : ''} onchange="toggleClassAlert('${c.id}')" class="sr-only peer">
+                                    <div class="w-9 h-5 bg-slate-200 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-500"></div>
+                                </label>
+                            </div>
+
+                            <div class="flex items-center justify-between pt-1">
+                                <div class="flex items-center gap-2 text-xs text-slate-500">
+                                    <span class="bg-slate-100 px-2 py-0.5 rounded-lg font-medium text-slate-700">ห้อง ${c.room}</span>
+                                    ${c.grade ? `<span class="bg-slate-100 px-2 py-0.5 rounded-lg">${c.grade}</span>` : ''}
+                                </div>
+                                <div class="flex items-center gap-1">
+                                    <button onclick="triggerAlarmForClass('${c.id}')" title="ทดสอบเสียง" class="p-1.5 text-indigo-600 hover:bg-indigo-50 rounded-xl transition">
+                                        <i data-lucide="volume-2" class="w-4 h-4"></i>
+                                    </button>
+                                    <button onclick="openEditModal('${c.id}')" title="แก้ไข" class="p-1.5 text-slate-500 hover:bg-slate-100 rounded-xl transition">
+                                        <i data-lucide="pencil" class="w-4 h-4"></i>
+                                    </button>
+                                    <button onclick="deleteClass('${c.id}')" title="ลบ" class="p-1.5 text-rose-500 hover:bg-rose-50 rounded-xl transition">
+                                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+            lucide.createIcons();
+        }
+
+        function toggleClassAlert(id) {
+            const item = schedule.find(c => c.id === id);
+            if (item) {
+                item.enabled = !item.enabled;
+                saveToStorage();
+                renderScheduleList();
+            }
+        }
+
+        function deleteClass(id) {
+            schedule = schedule.filter(c => c.id !== id);
+            saveToStorage();
+            renderScheduleList();
+            showToast('ลบคาบสอนเรียบร้อยแล้ว', 'info');
+        }
+
+        function openEditModal(id = null) {
+            const form = document.getElementById('edit-class-form');
+            form.reset();
+            if (id) {
+                const item = schedule.find(c => c.id === id);
+                if (!item) return;
+                document.getElementById('edit-modal-title').textContent = 'แก้ไขคาบสอน';
+                document.getElementById('edit-id').value = item.id;
+                document.getElementById('edit-day').value = item.day;
+                document.getElementById('edit-period').value = item.period;
+                document.getElementById('edit-start').value = item.startTime;
+                document.getElementById('edit-end').value = item.endTime;
+                document.getElementById('edit-subject').value = item.subject;
+                document.getElementById('edit-room').value = item.room;
+                document.getElementById('edit-grade').value = item.grade || '';
+            } else {
+                document.getElementById('edit-modal-title').textContent = 'เพิ่มคาบสอนใหม่';
+                document.getElementById('edit-id').value = '';
+                document.getElementById('edit-day').value = selectedScheduleDay;
+            }
+            document.getElementById('edit-modal').classList.remove('hidden');
+        }
+
+        function closeEditModal() {
+            document.getElementById('edit-modal').classList.add('hidden');
+        }
+
+        function handleSaveClass(e) {
+            e.preventDefault();
+            const id = document.getElementById('edit-id').value;
+            const data = {
+                day: document.getElementById('edit-day').value,
+                period: document.getElementById('edit-period').value.trim(),
+                startTime: document.getElementById('edit-start').value,
+                endTime: document.getElementById('edit-end').value,
+                subject: document.getElementById('edit-subject').value.trim(),
+                room: document.getElementById('edit-room').value.trim(),
+                grade: document.getElementById('edit-grade').value.trim(),
+            };
+
+            if (id) {
+                const idx = schedule.findIndex(c => c.id === id);
+                if (idx !== -1) schedule[idx] = { ...schedule[idx], ...data };
+                showToast('อัปเดตคาบสอนเรียบร้อยแล้ว', 'success');
+            } else {
+                schedule.push({
+                    id: 'cls_' + Date.now(),
+                    ...data,
+                    enabled: true
+                });
+                showToast('เพิ่มคาบสอนเรียบร้อยแล้ว', 'success');
+            }
+
+            selectedScheduleDay = data.day;
+            saveToStorage();
+            closeEditModal();
+            renderDayTabs();
+            renderScheduleList();
+            updateClockAndDashboard();
+        }
+
+        // ==========================================
+        // 8. SETTINGS & .ICS CALENDAR EXPORT
+        // ==========================================
+        function renderSettingsUI() {
+            const leadOptions = [3, 5, 10, 15];
+            document.getElementById('lead-time-options').innerHTML = leadOptions.map(m => `
+                <button onclick="setLeadTime(${m})" class="py-2.5 rounded-2xl text-xs font-semibold transition ${settings.leadTime === m ? 'bg-indigo-600 text-white shadow-md shadow-indigo-200' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">
+                    ${m} นาที
+                </button>
+            `).join('');
+
+            document.getElementById('setting-chime').checked = settings.chime;
+            document.getElementById('setting-vibrate').checked = settings.vibrate;
+            document.getElementById('setting-rate').value = settings.speechRate;
+            document.getElementById('speech-rate-val').textContent = `${parseFloat(settings.speechRate).toFixed(1)}x`;
+            document.getElementById('setting-template').value = settings.template;
+        }
+
+        function setLeadTime(mins) {
+            settings.leadTime = mins;
+            saveToStorage();
+            renderSettingsUI();
+            updateClockAndDashboard();
+            showToast(`ตั้งแจ้งเตือนล่วงหน้า ${mins} นาทีแล้ว`, 'success');
+        }
+
+        function updateRateLabel() {
+            const val = document.getElementById('setting-rate').value;
+            document.getElementById('speech-rate-val').textContent = `${parseFloat(val).toFixed(1)}x`;
+        }
+
+        function applyTemplatePreset(type) {
+            const input = document.getElementById('setting-template');
+            if (type === 'exam') {
+                input.value = 'ได้เวลาเข้าสอบ คาบที่ {period} ห้อง {room} วิชา {subject} อีก {leadTime} นาทีค่ะ';
+            } else {
+                input.value = 'ได้เวลาเข้าสอน คาบที่ {period} ห้อง {room} วิชา {subject} อีก {leadTime} นาทีค่ะ';
+            }
+            saveSettingsFromUI();
+            showToast('เปลี่ยนรูปแบบข้อความเสียงพูดแล้ว', 'success');
+        }
+
+        function saveSettingsFromUI() {
+            settings.chime = document.getElementById('setting-chime').checked;
+            settings.vibrate = document.getElementById('setting-vibrate').checked;
+            settings.speechRate = parseFloat(document.getElementById('setting-rate').value);
+            settings.template = document.getElementById('setting-template').value.trim() || DEFAULT_SETTINGS.template;
+            saveToStorage();
+        }
+
+        function exportToICS() {
+            if (schedule.length === 0) {
+                showToast('กรุณาเพิ่มตารางสอนก่อนส่งออกปฏิทิน', 'error');
+                return;
+            }
+
+            const dayMap = { 'จันทร์': 1, 'อังคาร': 2, 'พุธ': 3, 'พฤหัสบดี': 4, 'ศุกร์': 5 };
+            const rruleMap = { 'จันทร์': 'MO', 'อังคาร': 'TU', 'พุธ': 'WE', 'พฤหัสบดี': 'TH', 'ศุกร์': 'FR' };
+
+            let icsLines = [
+                'BEGIN:VCALENDAR',
+                'VERSION:2.0',
+                'PRODID:-//KruAlert//Smart Teaching Schedule//TH',
+                'CALSCALE:GREGORIAN'
+            ];
+
+            const now = new Date();
+            schedule.filter(c => c.enabled).forEach(c => {
+                const targetDay = dayMap[c.day] || 1;
+                const diff = (targetDay - now.getDay() + 7) % 7;
+                const eventDate = new Date(now);
+                eventDate.setDate(now.getDate() + diff);
+
+                const yyyy = eventDate.getFullYear();
+                const mm = String(eventDate.getMonth() + 1).padStart(2, '0');
+                const dd = String(eventDate.getDate()).padStart(2, '0');
+                
+                const startClean = c.startTime.replace(':', '') + '00';
+                const endClean = c.endTime.replace(':', '') + '00';
+
+                icsLines.push(
+                    'BEGIN:VEVENT',
+                    `UID:${c.id}@krualert.app`,
+                    `SUMMARY:คาบ ${c.period} ${c.subject} (ห้อง ${c.room})`,
+                    `LOCATION:ห้อง ${c.room}`,
+                    `DESCRIPTION:ระดับชั้น ${c.grade || '-'}`,
+                    `DTSTART:${yyyy}${mm}${dd}T${startClean}`,
+                    `DTEND:${yyyy}${mm}${dd}T${endClean}`,
+                    `RRULE:FREQ=WEEKLY;BYDAY=${rruleMap[c.day] || 'MO'}`,
+                    'BEGIN:VALARM',
+                    `TRIGGER:-PT${settings.leadTime}M`,
+                    'ACTION:DISPLAY',
+                    `DESCRIPTION:${formatSpeechText(c)}`,
+                    'END:VALARM',
+                    'END:VEVENT'
+                );
+            });
+
+            icsLines.push('END:VCALENDAR');
+
+            const blob = new Blob([icsLines.join('\r\n')], { type: 'text/calendar;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'KruAlert_Schedule.ics';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+
+            showToast('ดาวน์โหลดไฟล์ปฏิทิน (.ics) เรียบร้อยแล้ว', 'success');
+        }
+    </script>
+</body>
+</html>
